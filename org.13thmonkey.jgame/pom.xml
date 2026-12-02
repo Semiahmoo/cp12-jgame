@@ -2,7 +2,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>org.13thmonkey</groupId>
   <artifactId>jgame</artifactId>
-  <version>3.6.4-SNAPSHOT</version>
+  <version>3.6.5-SNAPSHOT</version>
   <dependencies>
 		<dependency>
 			<groupId>ca.hapke</groupId>
@@ -76,7 +76,7 @@
 	</plugin>
       <plugin>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.15.0</version>
+        <version>3.16.0</version>
         <configuration>
           <source>26</source>
           <target>26</target>

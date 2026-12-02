@@ -18,33 +18,29 @@ import jgame.JGTimer;
 
 /** Contains the platform-independent game logic. */
 public class EngineLogic {
-
+	
 	public JGImage imageutil;
-
+	
 	Random random;
-
+	
 	/**
-	 * Platform implementation decides if window is resizeable. Resizeable requires
-	 * the implementation to keep the original unscaled images in memory. Turn it
-	 * off if you are short on memory.
+	 * Platform implementation decides if window is resizeable. Resizeable requires the implementation to keep the original unscaled images in
+	 * memory. Turn it off if you are short on memory.
 	 */
 	public boolean is_resizeable = true;
-
+	
 	/**
-	 * make_bitmask indicates what to do with transparent images. true = make
-	 * bitmask false=make translucent
+	 * make_bitmask indicates what to do with transparent images. true = make bitmask false=make translucent
 	 */
 	boolean make_bitmask;
-
+	
 	/**
-	 * prescale indicates if: (1) images should be prescaled to screen resolution or
-	 * kept at their original size; (2) tiles should be drawn prescaled. It affects:
-	 * scaled_tile*: scaled tile size, or original size width/height: rounded to
-	 * whole tile sizes or actual window size *ofs_scaled: either scaled, or same as
-	 * *ofs. Indirectly affected: *_scale_fac canvas_*ofs
+	 * prescale indicates if: (1) images should be prescaled to screen resolution or kept at their original size; (2) tiles should be drawn
+	 * prescaled. It affects: scaled_tile*: scaled tile size, or original size width/height: rounded to whole tile sizes or actual window size
+	 * *ofs_scaled: either scaled, or same as *ofs. Indirectly affected: *_scale_fac canvas_*ofs
 	 */
 	boolean prescale;
-
+	
 	public EngineLogic(JGImage imageutil, boolean make_bitmask, boolean prescale) {
 		this.imageutil = imageutil;
 		this.make_bitmask = make_bitmask;
@@ -52,55 +48,52 @@ public class EngineLogic {
 		random = new Random();
 		bg_images.addElement(null);
 	}
-
+	
 	/** indicates if setCanvasSettings was called. */
 	public boolean view_initialised = false;
-
+	
 	public JGColor fg_color = JGColor.white;
 	public JGColor bg_color = JGColor.black;
 	public JGFont msg_font = null;
-
+	
 	public int outline_thickness = 0;
 	public JGColor outline_colour = JGColor.black;
-
+	
 	public double fps = 35;
 	public double maxframeskip = 4.0; /* max # of frames to skip */
-
+	
 	public double gamespeed = 1.00000000001;
-
+	
 	/* game state. These vectors are always reused and not reconstructed. */
-
+	
 	/** Engine game state */
 	public Vector<String> gamestate = new Vector<String>(10, 20);
 	/** New engine game state to be assigned at the next frame */
 	public Vector<String> gamestate_nextframe = new Vector<String>(10, 20);
 	/**
-	 * New game states which the game has to transition to, and for which
-	 * start[state] have to be called.
+	 * New game states which the game has to transition to, and for which start[state] have to be called.
 	 */
 	public Vector<String> gamestate_new = new Vector<String>(10, 20);
 	/**
-	 * indicates when engine is inside a parallel object update (moveObjects,
-	 * check*Collision)
+	 * indicates when engine is inside a parallel object update (moveObjects, check*Collision)
 	 */
-
+	
 	boolean in_parallel_upd = false;
-
+	
 	private Vector<JGTimer> timers = new Vector<JGTimer>(20, 40);
-
+	
 	/**
-	 * signals that JGame globals are set, and exit code should null globals in
-	 * JGObject
+	 * signals that JGame globals are set, and exit code should null globals in JGObject
 	 */
 	public boolean is_inited = false;
 	/** signals that thread should die and canvas should paint exit message */
 	public boolean is_exited = false;
 	public String exit_message = "JGEngine exited successfully";
-
+	
 	Hashtable<String, Animation> animations = new Hashtable<>();
-
+	
 	/* images */
-
+	
 	/**
 	 * Strings -&gt; JGImages, original size, nonexistence means there is no image
 	 */
@@ -108,88 +101,82 @@ public class EngineLogic {
 	/** JGPoint sizes of original images */
 	public Hashtable<String, JGPoint> image_orig_size = new Hashtable<>();
 	/**
-	 * Strings -&gt; JGImages, screen size, nonexistence indicates image is not
-	 * cached and needs to be generated from images_orig
+	 * Strings -&gt; JGImages, screen size, nonexistence indicates image is not cached and needs to be generated from images_orig
 	 */
 	public Hashtable<String, JGImage> images = new Hashtable<>();
-
+	
 	/** indicates that image is defined even if it has no Image */
 	public Hashtable<String, String> images_exists = new Hashtable<>();
 	public Hashtable<Integer, String> images_transp = new Hashtable<>();
 	/**
-	 * Hashtable: name to filename. Indicates that image with given name is loaded
-	 * from given filename
+	 * Hashtable: name to filename. Indicates that image with given name is loaded from given filename
 	 */
 	public Hashtable<String, String> images_loaded = new Hashtable<>();
 	/* Integers -> Objects, existence indicates transparency */
 	public Hashtable<Integer, String> images_tile = new Hashtable<>(); /* Integers -> Strings */
 	public Hashtable<String, JGRectangle> images_bbox = new Hashtable<>(); /*
-																								 * Strings -> Rectangles
-																								 */
+																																					 * Strings -> Rectangles
+																																					 */
 	public Hashtable<Integer, Integer> images_tilecid = new Hashtable<>(); /*
-																							 * Integers -> Integers
-																							 */
-
+																																					 * Integers -> Integers
+																																					 */
+	
 	public Hashtable<String, ImageMap> imagemaps = new Hashtable<>(); /* Strings->ImageMaps */
-
+	
 	public int alpha_thresh = 128;
 	public JGColor render_bg_color = null; // null means use bg_color
-
+	
 	/* objects */
-
+	
 	/**
-	 * Note: objects lock is used to synchronise object updating between repaint
-	 * thread and game thread. The synchronize functions are found in
-	 * Engine.doFrameAll and Canvas.paint
+	 * Note: objects lock is used to synchronise object updating between repaint thread and game thread. The synchronize functions are found
+	 * in Engine.doFrameAll and Canvas.paint
 	 */
-	public SortedArray objects = new SortedArray(80); /* String->JGObject */
-	SortedArray obj_to_remove = new SortedArray(40); /* String */
+	public SortedArray<JGObject> objects = new SortedArray<>(JGObject.class, 80);
+	SortedArray<JGObject> obj_to_remove = new SortedArray<>(JGObject.class, 40);
 	Vector<SuspendedInfo> obj_spec_to_remove = new Vector<SuspendedInfo>(20, 40);
-	SortedArray obj_to_add = new SortedArray(40); /* JGObject */
-
+	SortedArray<JGObject> obj_to_add = new SortedArray<>(JGObject.class, 40);
+	
 	/* shared playfield dimensions */
-
+	
 	/**
-	 * Total number of tiles on the playfield. Initially is the same as the nr of
-	 * tiles on the visible window (viewnrtilesx/y), but can be changed to define a
-	 * playfield larger than the visible window.
+	 * Total number of tiles on the playfield. Initially is the same as the nr of tiles on the visible window (viewnrtilesx/y), but can be
+	 * changed to define a playfield larger than the visible window.
 	 */
 	public int nrtilesx, nrtilesy;
 	/** Size of one tile */
 	public int tilex, tiley;
 	/** Number of tiles in view (visible window). */
 	public int viewnrtilesx, viewnrtilesy;
-
+	
 	/* scaling preferences */
-
+	
 	public double min_aspect = 3.0 / 4.0, max_aspect = 4.0 / 3.0;
 	public int crop_top = 0, crop_left = 0, crop_bottom = 0, crop_right = 0;
 	public boolean smooth_magnify = true;
-
+	
 	/* playfield dimensions from canvas */
-
+	
 	/**
-	 * Actual scaled canvas size; that is, the size of the playfield view, which may
-	 * be smaller than the desired size of the game window to accommodate for
-	 * integer-sized scaled tiles.
+	 * Actual scaled canvas size; that is, the size of the playfield view, which may be smaller than the desired size of the game window to
+	 * accommodate for integer-sized scaled tiles.
 	 */
 	public int width, height;
 	/** Derived info, used for modulo calculation */
 	public int pfwidth_half, pfheight_half;
 	/** Derived info (playfield size in logical pixels) */
 	public int pfwidth, pfheight;
-
+	
 	/**
 	 * offset of playfield wrt canvas (may be negative if we crop the playfield).
 	 */
 	public int canvas_xofs = 0, canvas_yofs = 0;
-
+	
 	/** Size of one tile, scaled */
 	public int scaledtilex, scaledtiley;
-
+	
 	/**
-	 * Pending pixel offset of visible view on playfield, to be handled at the next
-	 * frame draw.
+	 * Pending pixel offset of visible view on playfield, to be handled at the next frame draw.
 	 */
 	public int pendingxofs = 0, pendingyofs = 0;
 	/** Pixel offset of visible view on playfield. */
@@ -202,32 +189,30 @@ public class EngineLogic {
 	public int xofs_scaled = 0, yofs_scaled = 0;
 	/** Derived offset information, useful for modulo. */
 	public int xofs_mid, yofs_mid;
-
+	
 	/**
-	 * min_scale_fac is min (scalex,scaley). These are 1.0 until width, height are
-	 * defined
+	 * min_scale_fac is min (scalex,scaley). These are 1.0 until width, height are defined
 	 */
 	public double x_scale_fac = 1.0, y_scale_fac = 1.0, min_scale_fac = 1.0;
-
+	
 	/* playfield dimensions from engine */
-
+	
 	/**
-	 * Desired width/height of game window; 0 is not initialised yet. Note that the
-	 * width/height of the canvas may be a little smaller to accommodate
-	 * integer-sized scaled tiles.
+	 * Desired width/height of game window; 0 is not initialised yet. Note that the width/height of the canvas may be a little smaller to
+	 * accommodate integer-sized scaled tiles.
 	 */
 	public int winwidth = 0, winheight = 0;
-
+	
 	/* background */
-
+	
 	public int[][] tilemap = null;
 	public int[][] tilecidmap = null;
 	// public boolean [] [] tilechangedmap=null;
-
+	
 	/** Wrap-around playfield */
 	public boolean pf_wrapx = false, pf_wrapy = false;
 	public int pf_wrapshiftx = 0, pf_wrapshifty = 0;
-
+	
 	public class BGImage {
 		/**
 		 * Image name (not tile name) of image to use behind transparent tiles.
@@ -236,7 +221,7 @@ public class EngineLogic {
 		public boolean wrapx, wrapy;
 		public JGPoint tiles;
 		public double xofs = 0, yofs = 0;
-
+		
 		public BGImage(String imgname, boolean wrapx, boolean wrapy) {
 			this.imgname = imgname;
 			this.wrapx = wrapx;
@@ -246,51 +231,47 @@ public class EngineLogic {
 			tiles.y /= tiley;
 		}
 	}
-
+	
 	/**
-	 * BGImages: images to use behind transparent tiles. Element 0 is always
-	 * defined. Null indicates empty image.
+	 * BGImages: images to use behind transparent tiles. Element 0 is always defined. Null indicates empty image.
 	 */
 	public Vector<BGImage> bg_images = new Vector<BGImage>(8, 20);
 	/** Indicates if wrap, multilayer, or offsets are in use */
 	public boolean bg_extended_mode = false;
-
+	
 	// public String bg_image=null;
 	// public JGPoint bg_image_tiles=null;
-
+	
 	String out_of_bounds_tile = "";
 	int out_of_bounds_cid = 0;
 	int preserve_cids = 0;
-
+	
 	public int offscreen_margin_x = 16, offscreen_margin_y = 16;
-
+	
 	/**
-	 * the defined state of the physical cells of background, i.e. (0,0) is the top
-	 * left of background.
+	 * the defined state of the physical cells of background, i.e. (0,0) is the top left of background.
 	 */
 	public boolean[][] bg_defined = null;
-
+	
 	public int viewWidth() {
 		return viewnrtilesx * tilex;
 	}
-
+	
 	public int viewHeight() {
 		return viewnrtilesy * tiley;
 	}
-
+	
 	public int tileWidth() {
 		return tilex;
 	}
-
+	
 	public int tileHeight() {
 		return tiley;
 	}
-
+	
 	/**
-	 * Replacement for stringTokenizer. str will be split into a Vector of tokens.
-	 * Empty tokens are skipped. splitchar is a single character indicating a token
-	 * boundary (multiple characters are not used here). The split characters are
-	 * not included.
+	 * Replacement for stringTokenizer. str will be split into a Vector of tokens. Empty tokens are skipped. splitchar is a single character
+	 * indicating a token boundary (multiple characters are not used here). The split characters are not included.
 	 */
 	public static Vector<String> tokenizeString(String str, char splitchar) {
 		Vector<String> tok = new Vector<String>(20, 50);
@@ -304,7 +285,7 @@ public class EngineLogic {
 			tok.addElement(str.substring(curidx));
 		return tok;
 	}
-
+	
 	/**
 	 * Readline as in BufferedReader. Skips empty lines!
 	 */
@@ -335,11 +316,10 @@ public class EngineLogic {
 			return line.toString();
 		}
 	}
-
+	
 	/**
-	 * Generate absolute path from relative path by prepending the package name of
-	 * this class (and converting the "." to "/". A relative path is a path without
-	 * "/" or an URL protocol at the beginning. Absolute paths are not changed.
+	 * Generate absolute path from relative path by prepending the package name of this class (and converting the "." to "/". A relative path
+	 * is a path without "/" or an URL protocol at the beginning. Absolute paths are not changed.
 	 */
 	public String getAbsolutePath(Object pkg_obj, String filename) {
 		if (filename.indexOf("/") == 0 || (filename.indexOf("://") >= 0 && filename.indexOf("://") <= 5)) {
@@ -363,14 +343,14 @@ public class EngineLogic {
 			return "/" + pkgname_path + filename;
 		}
 	}
-
+	
 	/* images */
-
+	
 	/** protected */
 	public boolean existsImage(String imgname) {
 		return images_exists.containsKey(imgname);
 	}
-
+	
 	/**
 	 * Protected.
 	 * 
@@ -388,20 +368,19 @@ public class EngineLogic {
 			return images.get(imgid);
 		return getImage(imgid);
 	}
-
+	
 	/** Gets (non-scaled) image's physical size directly. */
 	public JGPoint getImageSize(String imgname) {
 		return image_orig_size.get(imgname);
 	}
-
+	
 	/**
-	 * Quick version does not scale image on demand, and does not give an error when
-	 * image is not defined. DEPRECATED.
+	 * Quick version does not scale image on demand, and does not give an error when image is not defined. DEPRECATED.
 	 */
 	public JGImage getImageQuick(String imgname) {
 		return images.get(imgname);
 	}
-
+	
 	/**
 	 * Slow version, (re)scales image on demand if original image is present.
 	 */
@@ -440,11 +419,11 @@ public class EngineLogic {
 		}
 		return img;
 	}
-
+	
 	public JGImage getImageOrig(String imgname) {
 		return images_orig.get(imgname);
 	}
-
+	
 	/** protected */
 	public JGImage getSubImage(String mapname, int imgnr) {
 		ImageMap imgmap = imagemaps.get(mapname);
@@ -457,7 +436,7 @@ public class EngineLogic {
 			return null;
 		}
 	}
-
+	
 	public void defineMedia(JGEngineInterface eng, String filename) {
 		int lnr = 1;
 		int nr_lines = 0;
@@ -486,28 +465,23 @@ public class EngineLogic {
 					fields[i++] = e.nextElement();
 				}
 				if (i == 8) {
-					defineImageMap(eng, fields[0], fields[1], Integer.parseInt(fields[2]), Integer.parseInt(fields[3]),
-							Integer.parseInt(fields[4]), Integer.parseInt(fields[5]), Integer.parseInt(fields[6]),
-							Integer.parseInt(fields[7]));
+					defineImageMap(eng, fields[0], fields[1], Integer.parseInt(fields[2]), Integer.parseInt(fields[3]), Integer.parseInt(fields[4]),
+							Integer.parseInt(fields[5]), Integer.parseInt(fields[6]), Integer.parseInt(fields[7]));
 				} else if (i == 9) {
-					defineImage(eng, fields[0], fields[1], Integer.parseInt(fields[2]), fields[3], fields[4],
-							Integer.parseInt(fields[5]), Integer.parseInt(fields[6]), Integer.parseInt(fields[7]),
-							Integer.parseInt(fields[8]));
+					defineImage(eng, fields[0], fields[1], Integer.parseInt(fields[2]), fields[3], fields[4], Integer.parseInt(fields[5]),
+							Integer.parseInt(fields[6]), Integer.parseInt(fields[7]), Integer.parseInt(fields[8]));
 				} else if (i == 5) {
-					defineImage(eng, fields[0], fields[1], Integer.parseInt(fields[2]), fields[3], fields[4], -1, -1,
-							-1, -1);
+					defineImage(eng, fields[0], fields[1], Integer.parseInt(fields[2]), fields[3], fields[4], -1, -1, -1, -1);
 				} else if (i == 10) {
-					defineImage(fields[0], fields[1], Integer.parseInt(fields[2]),
-							getSubImage(fields[3], Integer.parseInt(fields[4])), fields[5], Integer.parseInt(fields[6]),
-							Integer.parseInt(fields[7]), Integer.parseInt(fields[8]), Integer.parseInt(fields[9]));
+					defineImage(fields[0], fields[1], Integer.parseInt(fields[2]), getSubImage(fields[3], Integer.parseInt(fields[4])), fields[5],
+							Integer.parseInt(fields[6]), Integer.parseInt(fields[7]), Integer.parseInt(fields[8]), Integer.parseInt(fields[9]));
 				} else if (i == 6) {
-					defineImage(fields[0], fields[1], Integer.parseInt(fields[2]),
-							getSubImage(fields[3], Integer.parseInt(fields[4])), fields[5], -1, -1, -1, -1);
+					defineImage(fields[0], fields[1], Integer.parseInt(fields[2]), getSubImage(fields[3], Integer.parseInt(fields[4])), fields[5], -1,
+							-1, -1, -1);
 				} else if (i == 3) {
 					defineAnimation(fields[0], splitList(fields[1]), Double.parseDouble(fields[2]));
 				} else if (i == 4) {
-					defineAnimation(fields[0], splitList(fields[1]), Double.parseDouble(fields[2]),
-							fields[3].equals("true"));
+					defineAnimation(fields[0], splitList(fields[1]), Double.parseDouble(fields[2]), fields[3].equals("true"));
 				} else if (i == 2) {
 					defineAudioClip(eng, fields[0], fields[1]);
 				}
@@ -518,9 +492,9 @@ public class EngineLogic {
 		} catch (Exception e) {
 			eng.exitEngine("Error in " + filename + " line " + lnr + ":\n" + eng.dbgExceptionToString(e));
 		}
-
+		
 	}
-
+	
 	/** Split a ';' separated list of words */
 	public static String[] splitList(String liststr) {
 		Vector<String> list = tokenizeString(liststr, ';');
@@ -532,11 +506,10 @@ public class EngineLogic {
 		}
 		return list_arr;
 	}
-
+	
 	/**
-	 * Remove all information associated with image, including any cached image
-	 * data. Does not unload any image maps. XXX not quite finished; publish this
-	 * method when finished.
+	 * Remove all information associated with image, including any cached image data. Does not unload any image maps. XXX not quite finished;
+	 * publish this method when finished.
 	 */
 	public void undefineImage(String name) {
 		// remove image from file cache
@@ -564,9 +537,9 @@ public class EngineLogic {
 		// Hashtable images_tilecid = new Hashtable(); /* Integers -> Integers
 		// */
 	}
-
-	public void defineImage(Object pkg_obj, String name, String tilename, int collisionid, String imgfile,
-			String img_op, int top, int left, int width, int height) {
+	
+	public void defineImage(Object pkg_obj, String name, String tilename, int collisionid, String imgfile, String img_op, int top, int left,
+			int width, int height) {
 		if (images_exists.containsKey(name)) {
 			undefineImage(name);
 		}
@@ -578,22 +551,21 @@ public class EngineLogic {
 		}
 		defineImage(name, tilename, collisionid, img, img_op, top, left, width, height);
 	}
-
-	public void defineImageFromData(String name, String tilename, int collisionid, int imgwidth, int imgheight,
-			int[] imgdata, int imgdataofs, int linewidth, String img_op, int top, int left, int width, int height) {
+	
+	public void defineImageFromData(String name, String tilename, int collisionid, int imgwidth, int imgheight, int[] imgdata, int imgdataofs,
+			int linewidth, String img_op, int top, int left, int width, int height) {
 		if (images_exists.containsKey(name)) {
 			undefineImage(name);
 		}
 		JGImage img = imageutil.createImageFromData(imgwidth, imgheight, imgdata, imgdataofs, linewidth);
 		defineImage(name, tilename, collisionid, img, img_op, top, left, width, height);
 	}
-
+	
 	/**
-	 * passing -1 to top,left,width,height indicates these have to be taken from the
-	 * image dimensions.
+	 * passing -1 to top,left,width,height indicates these have to be taken from the image dimensions.
 	 */
-	public void defineImage(String name, String tilename, int collisionid, JGImage img, String img_op, int top,
-			int left, int width, int height) {
+	public void defineImage(String name, String tilename, int collisionid, JGImage img, String img_op, int top, int left, int width,
+			int height) {
 		if (img != null) {
 			/* do image ops */
 			img_op = img_op.toLowerCase();
@@ -639,9 +611,8 @@ public class EngineLogic {
 			images_orig.remove(name);
 		}
 	}
-
-	public void defineImageRotated(Object pkg_obj, String name, String tilename, int collisionid, String srcname,
-			double angle) {
+	
+	public void defineImageRotated(Object pkg_obj, String name, String tilename, int collisionid, String srcname, double angle) {
 		// JGImage src = (JGImage)images_orig.get(srcname);
 		// if (src == null) throw new JGameError(
 		// "Source image '"+srcname+"' not found.",true );
@@ -651,58 +622,54 @@ public class EngineLogic {
 		String imgfile = images_loaded.get(srcname);
 		if (imgfile.equals("null"))
 			throw new JGameError("Source image '" + srcname + "' does not have a filename.", true);
-
+		
 		imgfile = getAbsolutePath(pkg_obj, imgfile);
 		JGImage img = imageutil.loadImage(imgfile);
 		defineImage(name, tilename, collisionid, img.rotateAny(angle), "-", 0, 0, -1, -1);
 	}
 	
-	public void defineImageScaled(Object pkg_obj, String name, String tilename, int collisionid, String srcname,
-			int width, int height) {
+	public void defineImageScaled(Object pkg_obj, String name, String tilename, int collisionid, String srcname, int width, int height) {
 		if (images_exists.containsKey(name)) {
 			undefineImage(name);
 		}
 		String imgfile = images_loaded.get(srcname);
 		if (imgfile.equals("null"))
 			throw new JGameError("Source image '" + srcname + "' does not have a filename.", true);
-
+		
 		imgfile = getAbsolutePath(pkg_obj, imgfile);
 		JGImage img = imageutil.loadImage(imgfile);
 		defineImage(name, tilename, collisionid, img.scale(width, height), "-", 0, 0, -1, -1);
 	}
-
-	public void defineImageMap(Object pkg_obj, String mapname, String imgfile, int xofs, int yofs, int tilex, int tiley,
-			int skipx, int skipy) {
+	
+	public void defineImageMap(Object pkg_obj, String mapname, String imgfile, int xofs, int yofs, int tilex, int tiley, int skipx,
+			int skipy) {
 		imgfile = getAbsolutePath(pkg_obj, imgfile);
 		imagemaps.put(mapname, new ImageMap(imageutil, imgfile, xofs, yofs, tilex, tiley, skipx, skipy));
 	}
-
+	
 	public JGRectangle getImageBBox(String imgname) {
 		return images_bbox.get(imgname);
 	}
-
+	
 	/* ====== image from engine ====== */
-
-	public void defineImage(Object pkg_obj, String imgname, String tilename, int collisionid, String imgfile,
-			String img_op) {
+	
+	public void defineImage(Object pkg_obj, String imgname, String tilename, int collisionid, String imgfile, String img_op) {
 		defineImage(pkg_obj, imgname, tilename, collisionid, imgfile, img_op, -1, -1, -1, -1);
 	}
-
-	public void defineImage(String imgname, String tilename, int collisionid, String imgmap, int mapidx, String img_op,
-			int top, int left, int width, int height) {
+	
+	public void defineImage(String imgname, String tilename, int collisionid, String imgmap, int mapidx, String img_op, int top, int left,
+			int width, int height) {
 		defineImage(imgname, tilename, collisionid, getSubImage(imgmap, mapidx), img_op, top, left, width, height);
 	}
-
-	public void defineImage(String imgname, String tilename, int collisionid, String imgmap, int mapidx,
-			String img_op) {
+	
+	public void defineImage(String imgname, String tilename, int collisionid, String imgmap, int mapidx, String img_op) {
 		defineImage(imgname, tilename, collisionid, getSubImage(imgmap, mapidx), img_op, 0, 0, -1, -1);
 	}
-
+	
 	/* ====== PF/view ====== */
-
+	
 	/**
-	 * Offset that should be set on next frame draw. Offset is clipped so the view
-	 * always fits within playfield.
+	 * Offset that should be set on next frame draw. Offset is clipped so the view always fits within playfield.
 	 */
 	void setPendingViewOffset(int xofs, int yofs) {
 		if (!pf_wrapx) {
@@ -728,14 +695,14 @@ public class EngineLogic {
 			}
 		}
 	}
-
+	
 	/** Update offset according to pending offset. Protected. */
 	public void updateViewOffset() {
 		if (pendingxofs != xofs || pendingyofs != yofs) {
 			setViewOffset(pendingxofs, pendingyofs);
 		}
 	}
-
+	
 	/** Update all offset-related variables according to given offset. */
 	void setViewOffset(int xofs, int yofs) {
 		if (bg_defined == null)
@@ -769,28 +736,26 @@ public class EngineLogic {
 		}
 		// bg_defined[xi%(viewnrtilesx+3)][yi%(viewnrtilesy+3)]=true;
 	}
-
+	
 	void calcPFWrapCenter() {
 		xofs_mid = xofs + viewnrtilesx * tilex / 2 + pf_wrapshiftx;
 		yofs_mid = yofs + viewnrtilesy * tiley / 2 + pf_wrapshifty;
 	}
-
+	
 	/* ====== objects from canvas ====== */
-
+	
 	public void markAddObject(JGObject obj) {
 		obj_to_add.put(obj.getName(), obj);
 	}
-
+	
 	/**
-	 * Add new object now. Old object with the same name is replaced immediately,
-	 * and its remove() method called. Skips calling objects.put when
-	 * skip_actual_add=true. This is useful if the caller optimises the objects.add
-	 * by adding an entire array at once
+	 * Add new object now. Old object with the same name is replaced immediately, and its remove() method called. Skips calling objects.put
+	 * when skip_actual_add=true. This is useful if the caller optimises the objects.add by adding an entire array at once
 	 */
 	void addObject(JGObject obj, boolean skip_actual_add) {
 		int idx = objects.get(obj.getName());
 		if (idx >= 0) {
-			JGObject old_obj = (JGObject) objects.values[idx];
+			JGObject old_obj = objects.values[idx];
 			// disable object so it doesn't call engine on removal
 			old_obj.removeDone();
 			// ensure any dispose stuff in the object is called
@@ -799,7 +764,7 @@ public class EngineLogic {
 		if (!skip_actual_add)
 			objects.put(obj.getName(), obj);
 	}
-
+	
 	/** Mark object for removal. */
 	void markRemoveObject(String index) {
 		int idx = objects.get(index);
@@ -807,29 +772,27 @@ public class EngineLogic {
 			return;
 		obj_to_remove.put(index, objects.values[idx]);
 	}
-
+	
 	/** Mark object for removal. */
 	void markRemoveObject(JGObject obj) {
 		obj_to_remove.put(obj.getName(), obj);
 	}
-
+	
 	/** Actually remove object now */
 	void doRemoveObject(JGObject obj) {
 		obj.removeDone();
 		objects.remove(obj.getName());
 	}
-
+	
 	/** Mark all objects with given spec for removal. */
 	void markRemoveObjects(String prefix, int cidmask, boolean suspended_obj) {
 		obj_spec_to_remove.addElement(new SuspendedInfo(prefix, cidmask, suspended_obj));
 	}
-
+	
 	/**
-	 * Actually remove objects with given spec, including those in obj_to_add list.
-	 * Uses obj_to_remove as a temp variable. If anything is already in
-	 * obj_to_remove, it is left there. If do_remove_list is true, the objects are
-	 * removed and obj_to_remove is cleared. Otherwise, the objects to remove are
-	 * just added to obj_to_remove.
+	 * Actually remove objects with given spec, including those in obj_to_add list. Uses obj_to_remove as a temp variable. If anything is
+	 * already in obj_to_remove, it is left there. If do_remove_list is true, the objects are removed and obj_to_remove is cleared. Otherwise,
+	 * the objects to remove are just added to obj_to_remove.
 	 */
 	void doRemoveObjects(String prefix, int cidmask, boolean suspended_obj, boolean do_remove_list) {
 		int firstidx = getFirstObjectIndex(prefix);
@@ -859,7 +822,7 @@ public class EngineLogic {
 			}
 		}
 	}
-
+	
 	/** protected, remove objects marked for removal. */
 	public void flushRemoveList() {
 		// for (Enumeration e=obj_to_remove.elements(); e.hasMoreElements();) {
@@ -884,7 +847,7 @@ public class EngineLogic {
 		// remove everything in one go
 		doRemoveList();
 	}
-
+	
 	/** Actually remove objects in obj_to_remove. */
 	void doRemoveList() {
 		for (int i = 0; i < obj_to_remove.size; i++) {
@@ -893,7 +856,7 @@ public class EngineLogic {
 		objects.remove(obj_to_remove);
 		obj_to_remove.clear();
 	}
-
+	
 	/**
 	 * Add objects marked for addition. Protected.
 	 */
@@ -907,7 +870,7 @@ public class EngineLogic {
 		objects.put(obj_to_add);
 		obj_to_add.clear();
 	}
-
+	
 	/// ** Remove objects marked for addition before they can be added.
 	// * Protected.
 	// */
@@ -918,20 +881,20 @@ public class EngineLogic {
 	// }
 	// obj_to_add.clear();
 	// }
-
+	
 	/* public */
-
+	
 	public boolean existsObject(String index) {
 		return objects.get(index) >= 0;
 	}
-
+	
 	public JGObject getObject(String index) {
 		int idx = objects.get(index);
 		if (idx < 0)
 			return null;
 		return (JGObject) objects.values[idx];
 	}
-
+	
 	/// ** Remove all objects. All objects are marked for removal, the add
 	// * list is cleared. */
 	// void clearObjects() {
@@ -941,7 +904,7 @@ public class EngineLogic {
 	// clearAddList();
 	// //clear_objects=true;
 	// }
-
+	
 	public void moveObjects(JGEngineInterface eng, String prefix, int cidmask) {
 		if (in_parallel_upd)
 			throw new JGameError("Recursive call", true);
@@ -971,7 +934,6 @@ public class EngineLogic {
 			if (pf_wrapy)
 				o.y = moduloYPos(o.y);
 			if (!o.is_suspended) {
-				// o.moduloPos(); // is inlined below
 				if (pf_wrapx)
 					o.x = moduloXPos(o.x);
 				if (pf_wrapy)
@@ -984,47 +946,52 @@ public class EngineLogic {
 					eng.dbgShowException(o.getName(), ex);
 				}
 				o.updateAnimation(gamespeed);
-				o.x += o.xdir * o.xspeed * gamespeed;
-				o.y += o.ydir * o.yspeed * gamespeed;
-				// o.moduloPos(); // is inlined below
+				o.x += o.xspeed * gamespeed;
+				o.y += o.yspeed * gamespeed;
 				if (pf_wrapx)
 					o.x = moduloXPos(o.x);
 				if (pf_wrapy)
 					o.y = moduloYPos(o.y);
-			}
-			// check expiry; object should not expire when suspended
-			if (!o.is_suspended) {
-				int expiry = (int) o.expiry;
-				if (expiry >= 0) {
+				
+				// check expiry; object should not expire when suspended
+				if (o.expiry >= 0) {
 					o.expiry -= gamespeed;
-					if (o.expiry < 0)
+					if (o.expiry < 0) {
 						o.remove();
-				} else {
-					if (expiry == JGObject.expire_off_pf || expiry == JGObject.suspend_off_view_expire_off_pf) {
-						if (!o.isOnPF(offscreen_margin_x, offscreen_margin_y))
-							o.remove();
 					}
-					if (expiry == JGObject.expire_off_view && !o.isInView(offscreen_margin_x, offscreen_margin_y))
+				} else {
+					boolean removePf = equals(o.expiry, JGObject.expire_off_pf, 0.01);
+					boolean suspendViewRemovePf = equals(o.expiry, JGObject.suspend_off_view_expire_off_pf, 0.01);
+					boolean offPf = !o.isOnPF(offscreen_margin_x, offscreen_margin_y);
+					if ((removePf || suspendViewRemovePf) && offPf) {
 						o.remove();
+					}
+					if (equals(o.expiry, JGObject.expire_off_view, 0.01) && !o.isInView(offscreen_margin_x, offscreen_margin_y)) {
+						o.remove();
+					}
 				}
 			}
 		}
 		flushRemoveList();
 		in_parallel_upd = false;
 	}
-
+	
+	public static boolean equals(double a, double b, double delta) {
+		return Math.abs(a - b) < delta;
+	}
+	
 	public void moveObjects(JGEngineInterface eng) {
 		moveObjects(eng, null, 0);
 	}
-
+	
 	/* reused rectangles, used within collision methods */
-
+	
 	JGRectangle tmprect1 = new JGRectangle();
 	JGRectangle tmprect2 = new JGRectangle();
-
+	
 	JGObject[] srcobj = new JGObject[50];
 	JGObject[] dstobj = new JGObject[50];
-
+	
 	public void checkCollision(JGEngineInterface eng, int srccid, int dstcid) {
 		if (in_parallel_upd)
 			throw new JGameError("Recursive call", true);
@@ -1077,7 +1044,7 @@ public class EngineLogic {
 		flushRemoveList();
 		in_parallel_upd = false;
 	}
-
+	
 	public int checkCollision(int cidmask, JGObject obj) {
 		JGRectangle bbox = obj.getBBox();
 		if (bbox == null)
@@ -1100,11 +1067,11 @@ public class EngineLogic {
 		}
 		return retcid;
 	}
-
+	
 	public int checkBGCollision(JGRectangle r) {
 		return getTileCid(getTiles(r));
 	}
-
+	
 	public void checkBGCollision(JGEngineInterface eng, int tilecid, int objcid) {
 		if (in_parallel_upd)
 			throw new JGameError("Recursive call", true);
@@ -1157,12 +1124,12 @@ public class EngineLogic {
 		flushRemoveList();
 		in_parallel_upd = false;
 	}
-
+	
 	/* objects from engine */
-
+	
 	public Vector<JGObject> getObjects(String prefix, int cidmask, boolean suspended_obj, JGRectangle bbox) {
 		Vector<JGObject> objects_v = new Vector<JGObject>(50, 100);
-
+		
 		JGRectangle obj_bbox = tmprect1;
 		int firstidx = getFirstObjectIndex(prefix);
 		int lastidx = getLastObjectIndex(prefix);
@@ -1184,7 +1151,7 @@ public class EngineLogic {
 		}
 		return objects_v;
 	}
-
+	
 	public void removeObject(JGObject obj) {
 		if (in_parallel_upd) { // queue remove
 			markRemoveObject(obj);
@@ -1192,11 +1159,11 @@ public class EngineLogic {
 			doRemoveObject(obj);
 		}
 	}
-
+	
 	public void removeObjects(String prefix, int cidmask) {
 		removeObjects(prefix, cidmask, true);
 	}
-
+	
 	public void removeObjects(String prefix, int cidmask, boolean suspended_obj) {
 		if (in_parallel_upd) {
 			markRemoveObjects(prefix, cidmask, suspended_obj);
@@ -1204,11 +1171,11 @@ public class EngineLogic {
 			doRemoveObjects(prefix, cidmask, suspended_obj, true);
 		}
 	}
-
+	
 	public int countObjects(String prefix, int cidmask) {
 		return countObjects(prefix, cidmask, true);
 	}
-
+	
 	public int countObjects(String prefix, int cidmask, boolean suspended_obj) {
 		int nr_obj = 0;
 		int firstidx = getFirstObjectIndex(prefix);
@@ -1223,7 +1190,7 @@ public class EngineLogic {
 		}
 		return nr_obj;
 	}
-
+	
 	int getFirstObjectIndex(String prefix) {
 		if (prefix == null)
 			return 0;
@@ -1232,7 +1199,7 @@ public class EngineLogic {
 			firstidx = -1 - firstidx;
 		return firstidx;
 	}
-
+	
 	int getLastObjectIndex(String prefix) {
 		if (prefix == null)
 			return objects.size;
@@ -1240,23 +1207,21 @@ public class EngineLogic {
 		// lexicographically below this one
 		return -1 - objects.get(prefix + '\uffff');
 	}
-
+	
 	/**
-	 * Do final update actions on objects after all frame updates finished.
-	 * Protected.
+	 * Do final update actions on objects after all frame updates finished. Protected.
 	 */
 	public void frameFinished() {
 		for (int i = 0; i < objects.size; i++) {
 			((JGObject) objects.values[i]).frameFinished();
 		}
 	}
-
+	
 	/* ====== BG/tiles ====== */
-
+	
 	/**
-	 * Repaint those parts of BG which are undefined according to bg_defined.
-	 * Handles wraparound if applicable. If wraparound is on, xofs and yofs may be
-	 * any value.
+	 * Repaint those parts of BG which are undefined according to bg_defined. Handles wraparound if applicable. If wraparound is on, xofs and
+	 * yofs may be any value.
 	 */
 	public void repaintBG(JGEngineInterface eng) {
 		if (bg_defined == null)
@@ -1361,15 +1326,15 @@ public class EngineLogic {
 		}
 		// System.out.println("Nr. tiles updated: "+nrtilesdrawn);
 	}
-
+	
 	public void setBGImage(String bgimg) {
 		setBGImage(bgimg, 0, true, true, false);
 	}
-
+	
 	public void setBGImage(String bgimg, int depth, boolean wrapx, boolean wrapy) {
 		setBGImage(bgimg, depth, wrapx, wrapy, true);
 	}
-
+	
 	public void setBGImage(String bgimg, int depth, boolean wrapx, boolean wrapy, boolean extended_mode) {
 		if (extended_mode && !bg_extended_mode) {
 			invalidateBGTiles();
@@ -1401,7 +1366,7 @@ public class EngineLogic {
 		}
 		invalidateBGTiles();
 	}
-
+	
 	/** protected */
 	public void initBGTiles(int nrtilesx, int nrtilesy, String filltile) {
 		this.nrtilesx = nrtilesx;
@@ -1417,7 +1382,7 @@ public class EngineLogic {
 		fillBG(filltile);
 		setViewOffset(0, 0);
 	}
-
+	
 	/** protected */
 	public void invalidateBGTiles() {
 		if (bg_defined == null)
@@ -1428,13 +1393,13 @@ public class EngineLogic {
 			}
 		}
 	}
-
+	
 	public void setTileSettings(String out_of_bounds_tile, int out_of_bounds_cid, int preserve_cids) {
 		this.out_of_bounds_tile = out_of_bounds_tile;
 		this.out_of_bounds_cid = out_of_bounds_cid;
 		this.preserve_cids = preserve_cids;
 	}
-
+	
 	public void fillBG(String filltile) {
 		for (int y = 0; y < nrtilesy; y++) {
 			for (int x = 0; x < nrtilesx; x++) {
@@ -1442,7 +1407,7 @@ public class EngineLogic {
 			}
 		}
 	}
-
+	
 	public void setTileCid(int x, int y, int and_mask, int or_mask) {
 		// inlined tile out of bounds handling
 		if (pf_wrapx) {
@@ -1460,7 +1425,7 @@ public class EngineLogic {
 		tilecidmap[x][y] &= and_mask;
 		tilecidmap[x][y] |= or_mask;
 	}
-
+	
 	public void setTile(int x, int y, String tilestr) {
 		// inlined tile out of bounds handling
 		int x_mod = x, y_mod = y;
@@ -1484,7 +1449,7 @@ public class EngineLogic {
 		// new method of invalidating tile; the tilechanged flag is picked
 		// up by repaintBG.
 		// tilechangedmap[x_mod][y_mod] = true;
-
+		
 		// update bg_defined
 		// check if we are in view
 		// XXX for pf_wrap we also need to modulo tilex/yofs and reverse
@@ -1529,16 +1494,12 @@ public class EngineLogic {
 		// old routine, which finds whether it's in the viewport but fails to
 		// easily find the appropriate bg_defined entry
 		/*
-		 * if (pf_wrapx) { int bg_x1_mod = moduloFloor(tilexofs-1,nrtilesx); int
-		 * bg_x2_mod = moduloFloor(tilexofs+viewnrtilesx+2,nrtilesx); if (bg_x1_mod <
-		 * bg_x2_mod) { if (x_mod < bg_x1_mod || x_mod >= bg_x2_mod) return; } else { if
-		 * (x_mod < bg_x1_mod && x_mod >= bg_x2_mod) return; } } else { if ((x-tilexofs
-		 * < -1) || (x-tilexofs >= viewnrtilesx+2) ) return; } if (pf_wrapy) { int
-		 * bg_y1_mod = moduloFloor(tileyofs-1,nrtilesy); int bg_y2_mod =
-		 * moduloFloor(tileyofs+viewnrtilesy+2,nrtilesy); if (bg_y1_mod < bg_y2_mod) {
-		 * if (y_mod < bg_y1_mod || y_mod >= bg_y2_mod) return; } else { if (y_mod <
-		 * bg_y1_mod && y_mod >= bg_y2_mod) return; } } else { if ((y-tileyofs < -1) ||
-		 * (y-tileyofs >= viewnrtilesy+2)) return; }
+		 * if (pf_wrapx) { int bg_x1_mod = moduloFloor(tilexofs-1,nrtilesx); int bg_x2_mod = moduloFloor(tilexofs+viewnrtilesx+2,nrtilesx); if
+		 * (bg_x1_mod < bg_x2_mod) { if (x_mod < bg_x1_mod || x_mod >= bg_x2_mod) return; } else { if (x_mod < bg_x1_mod && x_mod >= bg_x2_mod)
+		 * return; } } else { if ((x-tilexofs < -1) || (x-tilexofs >= viewnrtilesx+2) ) return; } if (pf_wrapy) { int bg_y1_mod =
+		 * moduloFloor(tileyofs-1,nrtilesy); int bg_y2_mod = moduloFloor(tileyofs+viewnrtilesy+2,nrtilesy); if (bg_y1_mod < bg_y2_mod) { if
+		 * (y_mod < bg_y1_mod || y_mod >= bg_y2_mod) return; } else { if (y_mod < bg_y1_mod && y_mod >= bg_y2_mod) return; } } else { if
+		 * ((y-tileyofs < -1) || (y-tileyofs >= viewnrtilesy+2)) return; }
 		 */
 		// System.out.print("/x"+x+"y"+y);
 		// XXX modulo is wrong!
@@ -1554,7 +1515,7 @@ public class EngineLogic {
 		// || (y-tileyofs >= viewnrtilesy+3)) return;
 		// drawTile(x,y,tileid);
 	}
-
+	
 	public int countTiles(int tilecidmask) {
 		int count = 0;
 		for (int x = 0; x < nrtilesx; x++) {
@@ -1565,7 +1526,7 @@ public class EngineLogic {
 		}
 		return count;
 	}
-
+	
 	public int getTileCid(int xidx, int yidx) {
 		if (pf_wrapx) {
 			xidx = moduloFloor(xidx, nrtilesx);
@@ -1581,7 +1542,7 @@ public class EngineLogic {
 		}
 		return tilecidmap[xidx][yidx];
 	}
-
+	
 	public String getTileStr(int xidx, int yidx) {
 		if (pf_wrapx) {
 			xidx = moduloFloor(xidx, nrtilesx);
@@ -1597,7 +1558,7 @@ public class EngineLogic {
 		}
 		return tileIDToStr(tilemap[xidx][yidx]);
 	}
-
+	
 	public int getTileCid(JGRectangle tiler) {
 		int cid = 0;
 		for (int x = tiler.getX(); x < tiler.getX() + tiler.getWidth(); x++)
@@ -1605,7 +1566,7 @@ public class EngineLogic {
 				cid |= getTileCid(x, y);
 		return cid;
 	}
-
+	
 	private int tilestrToCid(String tilestr) {
 		if (tilestr == null || tilestr.length() == 0)
 			return 0;
@@ -1618,7 +1579,7 @@ public class EngineLogic {
 		}
 		return tileid.intValue();
 	}
-
+	
 	private int tileintToCid(int tileint) {
 		if (tileint == 0)
 			return 0;
@@ -1631,11 +1592,10 @@ public class EngineLogic {
 		}
 		return tileid.intValue();
 	}
-
+	
 	/**
-	 * Convert tile name to integer ID code (as used internally). The ID code
-	 * basically encodes the four characters of the string into the bytes of the
-	 * four-byte integer. The ID code is NOT related to the collision ID (CID).
+	 * Convert tile name to integer ID code (as used internally). The ID code basically encodes the four characters of the string into the
+	 * bytes of the four-byte integer. The ID code is NOT related to the collision ID (CID).
 	 * 
 	 * @param tilestr tilename, null or empty string -&gt; ID = 0
 	 */
@@ -1643,29 +1603,27 @@ public class EngineLogic {
 		if (tilestr == null)
 			return 0;
 		switch (tilestr.length()) {
-		case 0:
-			return 0;
-		case 1:
-			return tilestr.charAt(0);
-		case 2:
-			return tilestr.charAt(0) + tilestr.charAt(1) * 256;
-		case 3:
-			return tilestr.charAt(0) + tilestr.charAt(1) * 256 + tilestr.charAt(2) * 256 * 256;
-		case 4:
-			return tilestr.charAt(0) + tilestr.charAt(1) * 256 + tilestr.charAt(2) * 256 * 256
-					+ tilestr.charAt(3) * 256 * 256 * 256;
-		default:
-			System.out.println("Warning: string '" + tilestr + " has wrong size.");
-			// XXX no reference to dbg
-			// dbgPrint("Warning: string '"+tilestr+" has wrong size.");
-			return 0;
+			case 0:
+				return 0;
+			case 1:
+				return tilestr.charAt(0);
+			case 2:
+				return tilestr.charAt(0) + tilestr.charAt(1) * 256;
+			case 3:
+				return tilestr.charAt(0) + tilestr.charAt(1) * 256 + tilestr.charAt(2) * 256 * 256;
+			case 4:
+				return tilestr.charAt(0) + tilestr.charAt(1) * 256 + tilestr.charAt(2) * 256 * 256 + tilestr.charAt(3) * 256 * 256 * 256;
+			default:
+				System.out.println("Warning: string '" + tilestr + " has wrong size.");
+				// XXX no reference to dbg
+				// dbgPrint("Warning: string '"+tilestr+" has wrong size.");
+				return 0;
 		}
 	}
-
+	
 	/**
-	 * Convert tile ID code to tile name (as used internally). The ID code basically
-	 * encodes the four characters of the string into the bytes of the four-byte
-	 * integer. The ID code is NOT related to the collision ID (CID).
+	 * Convert tile ID code to tile name (as used internally). The ID code basically encodes the four characters of the string into the bytes
+	 * of the four-byte integer. The ID code is NOT related to the collision ID (CID).
 	 * 
 	 * @param tilestr tile ID, tileid==0 -&gt; tilename = empty string
 	 */
@@ -1681,7 +1639,7 @@ public class EngineLogic {
 			tilestr.append((char) ((tileid / 0x1000000) & 255));
 		return tilestr.toString();
 	}
-
+	
 	public boolean getTiles(JGRectangle dest, JGRectangle r) {
 		if (r == null)
 			return false;
@@ -1689,7 +1647,7 @@ public class EngineLogic {
 		convertToTiles(dest, r);
 		return true;
 	}
-
+	
 	void convertToTiles(JGRectangle dest, JGRectangle r) {
 		if (dest.getX() >= 0) {
 			dest.setX(dest.getX() / tilex);
@@ -1706,7 +1664,7 @@ public class EngineLogic {
 			dest.setHeight(1 - dest.getY() + (r.getY() + r.getHeight() - 1 - tilex + 1) / tiley);
 		}
 	}
-
+	
 	public JGRectangle getTiles(JGRectangle r) {
 		if (r == null)
 			return null;
@@ -1714,32 +1672,30 @@ public class EngineLogic {
 		convertToTiles(tiler, r);
 		return tiler;
 		/*
-		 * if (tiler.x >= 0) { tiler.x /= tilex; } else { tiler.x =
-		 * (tiler.x-tilex+1)/tilex; } if (tiler.y >= 0) { tiler.y /= tiley; } else {
-		 * tiler.y = (tiler.y-tiley+1)/tiley; } tiler.width = 1 - tiler.x + (r.x +
-		 * r.width - 1) / tilex; tiler.height = 1 - tiler.y + (r.y + r.height - 1) /
-		 * tiley; return tiler;
+		 * if (tiler.x >= 0) { tiler.x /= tilex; } else { tiler.x = (tiler.x-tilex+1)/tilex; } if (tiler.y >= 0) { tiler.y /= tiley; } else {
+		 * tiler.y = (tiler.y-tiley+1)/tiley; } tiler.width = 1 - tiler.x + (r.x + r.width - 1) / tilex; tiler.height = 1 - tiler.y + (r.y +
+		 * r.height - 1) / tiley; return tiler;
 		 */
 	}
-
+	
 	/* background methods from engine */
-
+	
 	public void setTileCid(int x, int y, int value) {
 		setTileCid(x, y, 0, value);
 	}
-
+	
 	public void orTileCid(int x, int y, int or_mask) {
 		setTileCid(x, y, -1, or_mask);
 	}
-
+	
 	public void andTileCid(int x, int y, int and_mask) {
 		setTileCid(x, y, and_mask, 0);
 	}
-
+	
 	public void setTile(JGPoint tileidx, String tilename) {
 		setTile(tileidx.x, tileidx.y, tilename);
 	}
-
+	
 	public void setTiles(int xofs, int yofs, String[] tilemap) {
 		for (int y = 0; y < tilemap.length; y++) {
 			for (int x = 0; x < tilemap[y].length(); x++) {
@@ -1747,7 +1703,7 @@ public class EngineLogic {
 			}
 		}
 	}
-
+	
 	public void setTilesMulti(int xofs, int yofs, String[] tilemap) {
 		for (int y = 0; y < tilemap.length; y++) {
 			Vector<String> tokens = tokenizeString(tilemap[y], ' ');
@@ -1759,29 +1715,29 @@ public class EngineLogic {
 			}
 		}
 	}
-
+	
 	public int getTileCidAtCoord(double x, double y) {
 		int xidx = (int) x / tilex;
 		int yidx = (int) y / tiley;
 		return getTileCid(xidx, yidx);
 	}
-
+	
 	public int getTileCid(JGPoint center, int xofs, int yofs) {
 		return getTileCid(center.x + xofs, center.y + yofs);
 	}
-
+	
 	public String getTileStrAtCoord(double x, double y) {
 		int xidx = (int) x / tilex;
 		int yidx = (int) y / tiley;
 		return getTileStr(xidx, yidx);
 	}
-
+	
 	public String getTileStr(JGPoint center, int xofs, int yofs) {
 		return getTileStr(center.x + xofs, center.y + yofs);
 	}
-
-	public void drawImageString(JGEngineInterface eng, String string, double x, double y, int align, String imgmap,
-			int char_offset, int spacing, boolean pf_relative) {
+	
+	public void drawImageString(JGEngineInterface eng, String string, double x, double y, int align, String imgmap, int char_offset,
+			int spacing, boolean pf_relative) {
 		ImageMap map = imagemaps.get(imgmap);
 		if (map == null)
 			throw new JGameError("Font image map '" + imgmap + "' not found.", true);
@@ -1808,11 +1764,11 @@ public class EngineLogic {
 			x += map.tilex + spacing;
 		}
 	}
-
+	
 	/* ====== math ====== */
-
+	
 	// XXX replace moduloX/YPos by versions without complexity!
-
+	
 	public double moduloXPos(double x) {
 		while (x - xofs_mid > pfwidth_half) {
 			x -= pfwidth_half * 2;
@@ -1822,7 +1778,7 @@ public class EngineLogic {
 		}
 		return x;
 	}
-
+	
 	public double moduloYPos(double y) {
 		while (y - yofs_mid > pfheight_half) {
 			y -= pfheight_half * 2;
@@ -1832,26 +1788,24 @@ public class EngineLogic {
 		}
 		return y;
 	}
-
+	
 	/**
-	 * Div which always rounds downwards, also for negative numbers. It is the
-	 * counterpart of moduloFloor.
+	 * Div which always rounds downwards, also for negative numbers. It is the counterpart of moduloFloor.
 	 */
 	public int divFloor(int pos, int div) {
 		return (int) Math.floor((double) pos / (double) div);
 	}
-
+	
 	/**
-	 * Modulo according to a regular modulo space, resulting in a value that is
-	 * always greater than 0, float version. It is the counterpart of divFloor.
+	 * Modulo according to a regular modulo space, resulting in a value that is always greater than 0, float version. It is the counterpart of
+	 * divFloor.
 	 */
 	public double moduloFloor(double pos, int div) {
 		return pos - div * Math.floor(pos / div);
 	}
-
+	
 	/**
-	 * Modulo according to a regular modulo space, resulting in a value that is
-	 * always greater than 0.
+	 * Modulo according to a regular modulo space, resulting in a value that is always greater than 0.
 	 */
 	public int moduloFloor(int pos, int modulo) {
 		// int result;
@@ -1862,13 +1816,12 @@ public class EngineLogic {
 		// System.out.println(pos+" modulo "+modulo+" = "+result);
 		// return result;
 	}
-
+	
 	/**
-	 * The scale methods also take care of wraparound modulo calculations. This is
-	 * only applicable to pf_relative positions. The modulo semantics is that of
-	 * moduloPos.
+	 * The scale methods also take care of wraparound modulo calculations. This is only applicable to pf_relative positions. The modulo
+	 * semantics is that of moduloPos.
 	 */
-
+	
 	public int scaleXPos(double x, boolean pf_relative) {
 		if (!pf_relative) {
 			return (int) Math.floor(x_scale_fac * x);
@@ -1878,7 +1831,7 @@ public class EngineLogic {
 			return (int) Math.floor(x_scale_fac * x) - xofs_scaled;
 		}
 	}
-
+	
 	public int scaleYPos(double y, boolean pf_relative) {
 		if (!pf_relative) {
 			return (int) Math.floor(y_scale_fac * y);
@@ -1888,12 +1841,12 @@ public class EngineLogic {
 			return (int) Math.floor(y_scale_fac * y) - yofs_scaled;
 		}
 	}
-
+	
 	public JGPoint scalePos(double x, double y, boolean pf_relative) {
 		// XXX inline scaleXPos/scaleYPos
 		return new JGPoint(scaleXPos(x, pf_relative), scaleYPos(y, pf_relative));
 	}
-
+	
 	/** returns null if r is null */
 	public JGRectangle scalePos(double x, double y, double width, double height, boolean pf_relative) {
 		// XXX that's a lot of object creation
@@ -1907,19 +1860,19 @@ public class EngineLogic {
 			botright.y = topleft.y + scaleYPos(height, pf_relative);
 		return new JGRectangle(topleft.x, topleft.y, botright.x - topleft.x - 1, botright.y - topleft.y - 1);
 	}
-
+	
 	/** returns null if r is null */
 	public JGRectangle scalePos(JGRectangle r, boolean pf_relative) {
 		if (r == null)
 			return null;
 		return scalePos(r.getX(), r.getY(), r.getWidth(), r.getHeight(), pf_relative);
 	}
-
+	
 	/* misc */
-
+	
 	/**
-	 * Initialise some derived pf dimension variables. Also clears the tile map if
-	 * !is_inited. Clears the resized image cache if is_inited and is_resizeable.
+	 * Initialise some derived pf dimension variables. Also clears the tile map if !is_inited. Clears the resized image cache if is_inited and
+	 * is_resizeable.
 	 */
 	public void initPF() {
 		int allowed_width = winwidth + crop_left + crop_right;
@@ -1975,7 +1928,7 @@ public class EngineLogic {
 			}
 		}
 	}
-
+	
 	public void setViewOffset(int xofs, int yofs, boolean centered) {
 		if (centered) {
 			xofs -= viewWidth() / 2;
@@ -1984,7 +1937,7 @@ public class EngineLogic {
 		setPendingViewOffset(xofs, yofs);
 		JGObject.updateEngineSettings();
 	}
-
+	
 	public void setBGImgOffset(int depth, double xofs, double yofs, boolean centered) {
 		if (!bg_extended_mode) {
 			invalidateBGTiles();
@@ -2000,12 +1953,12 @@ public class EngineLogic {
 		bgimg.xofs = xofs;
 		bgimg.yofs = yofs;
 	}
-
+	
 	public void setPFSize(int nrtilesx, int nrtilesy) {
 		initBGTiles(nrtilesx, nrtilesy, "");
 		JGObject.updateEngineSettings();
 	}
-
+	
 	public void setPFWrap(boolean wrapx, boolean wrapy, int shiftx, int shifty) {
 		pf_wrapx = wrapx;
 		pf_wrapy = wrapy;
@@ -2016,37 +1969,37 @@ public class EngineLogic {
 		calcPFWrapCenter();
 		JGObject.updateEngineSettings();
 	}
-
+	
 	public void setFrameRate(double fps, double maxframeskip) {
 		this.fps = fps;
 		this.maxframeskip = maxframeskip;
 	}
-
+	
 	public void setRenderSettings(int alpha_thresh, JGColor render_bg_col) {
 		this.alpha_thresh = alpha_thresh;
 		this.render_bg_color = render_bg_col;
 	}
-
+	
 	public void setOffscreenMargin(int xmargin, int ymargin) {
 		offscreen_margin_x = xmargin;
 		offscreen_margin_y = ymargin;
 	}
-
+	
 	public void setGameSpeed(double speed) {
 		gamespeed = speed + 0.00000000001;
 		JGObject.updateEngineSettings();
 	}
-
+	
 	/* timers */
-
+	
 	public void removeAllTimers() {
 		timers.removeAllElements();
 	}
-
+	
 	public void registerTimer(JGTimer timer) {
 		timers.addElement(timer);
 	}
-
+	
 	/** protected */
 	public void tickTimers() {
 		for (int i = timers.size() - 1; i >= 0; i--) {
@@ -2056,9 +2009,9 @@ public class EngineLogic {
 			}
 		}
 	}
-
+	
 	/* game state */
-
+	
 	public void setGameState(String state) {
 		boolean already_in_state = inGameStateNextFrame(state);
 		gamestate_nextframe.removeAllElements();
@@ -2067,23 +2020,23 @@ public class EngineLogic {
 		if (!already_in_state)
 			gamestate_new.addElement(state);
 	}
-
+	
 	public void addGameState(String state) {
 		if (!inGameStateNextFrame(state)) {
 			gamestate_nextframe.addElement(state);
 			gamestate_new.addElement(state);
 		}
 	}
-
+	
 	public void removeGameState(String state) {
 		gamestate_nextframe.removeElement(state);
 		gamestate_new.removeElement(state);
 	}
-
+	
 	public void clearGameState() {
 		gamestate_nextframe.removeAllElements();
 	}
-
+	
 	public boolean inGameState(String state) {
 		for (int i = gamestate.size() - 1; i >= 0; i--) {
 			if (gamestate.elementAt(i).equals(state))
@@ -2091,7 +2044,7 @@ public class EngineLogic {
 		}
 		return false;
 	}
-
+	
 	public boolean inGameStateNextFrame(String state) {
 		for (int i = gamestate_nextframe.size() - 1; i >= 0; i--) {
 			if (gamestate_nextframe.elementAt(i).equals(state))
@@ -2099,53 +2052,53 @@ public class EngineLogic {
 		}
 		return false;
 	}
-
+	
 	/* ====== animation ====== */
-
+	
 	public void defineAnimation(String id, String[] frames, double speed) {
 		animations.put(id, new Animation(frames, speed));
 	}
-
+	
 	public void defineAnimation(String id, String[] frames, double speed, boolean pingpong) {
 		animations.put(id, new Animation(frames, speed, pingpong));
 	}
-
+	
 	public Animation getAnimation(String id) {
 		return animations.get(id);
 	}
-
+	
 	/* computation */
-
+	
 	public boolean and(int value, int mask) {
 		return (value & mask) != 0;
 	}
-
+	
 	public double random(double min, double max) {
 		return min + random.nextDouble() * (max - min);
 	}
-
+	
 	public double random(double min, double max, double interval) {
 		int steps = (int) Math.floor(0.00001 + (max - min) / interval);
 		return min + ((int) (random.nextDouble() * (steps + 0.99))) * interval;
 	}
-
+	
 	public int random(int min, int max, int interval) {
 		int steps = (max - min) / interval;
 		return min + ((int) (random.nextDouble() * (steps + 0.99))) * interval;
 	}
-
+	
 	public JGPoint getTileIndex(double x, double y) {
 		return new JGPoint((int) Math.floor(x / tilex), (int) Math.floor(y / tiley));
 	}
-
+	
 	public JGPoint getTileCoord(int tilex, int tiley) {
 		return new JGPoint(tilex * tileWidth(), tiley * tileHeight());
 	}
-
+	
 	public JGPoint getTileCoord(JGPoint tileidx) {
 		return new JGPoint(tileidx.x * tileWidth(), tileidx.y * tileHeight());
 	}
-
+	
 	public double snapToGridX(double x, double gridsnapx) {
 		if (gridsnapx <= 0.0)
 			return x;
@@ -2155,7 +2108,7 @@ public class EngineLogic {
 			return xaligned;
 		return x;
 	}
-
+	
 	public double snapToGridY(double y, double gridsnapy) {
 		if (gridsnapy <= 0.0)
 			return y;
@@ -2165,7 +2118,7 @@ public class EngineLogic {
 			return yaligned;
 		return y;
 	}
-
+	
 	public void snapToGrid(JGPoint p, int gridsnapx, int gridsnapy) {
 		if (gridsnapx == 0 && gridsnapy == 0)
 			return;
@@ -2178,33 +2131,33 @@ public class EngineLogic {
 		if (gridofsy <= gridsnapy)
 			p.y = yaligned;
 	}
-
+	
 	public boolean isXAligned(double x, double margin) {
 		if (margin < 0)
 			margin = 0.0;
 		int xaligned = tilex * (((int) x + tilex / 2) / tilex);
 		return Math.abs(x - xaligned) <= margin + 0.00005;
 	}
-
+	
 	public boolean isYAligned(double y, double margin) {
 		if (margin < 0)
 			margin = 0.0;
 		int yaligned = tiley * (((int) y + tiley / 2) / tiley);
 		return Math.abs(y - yaligned) <= margin + 0.00005;
 	}
-
+	
 	public double getXAlignOfs(double x) {
 		int xaligned = tilex * (((int) x + tilex / 2) / tilex);
 		return x - xaligned;
 	}
-
+	
 	public double getYAlignOfs(double y) {
 		int yaligned = tiley * (((int) y + tiley / 2) / tiley);
 		return y - yaligned;
 	}
-
+	
 	// XXX please test these two methods
-
+	
 	public double getXDist(double x1, double x2) {
 		if (pf_wrapx) {
 			double x1mod = moduloFloor(x1, pfwidth);
@@ -2214,7 +2167,7 @@ public class EngineLogic {
 			return Math.abs(x1 - x2);
 		}
 	}
-
+	
 	public double getYDist(double y1, double y2) {
 		if (pf_wrapy) {
 			int pfheight = pfheight_half * 2;
@@ -2225,22 +2178,21 @@ public class EngineLogic {
 			return Math.abs(y1 - y2);
 		}
 	}
-
+	
 	/* === audio === */
-
+	
 	/** clipid -} filename */
 	public Hashtable<String, String> audioclips = new Hashtable<String, String>();
-
+	
 	/**
-	 * Associate given clipid with a filename. Files are loaded from the resource
-	 * path. Java 1.2+ supports at least: midi and wav files.
+	 * Associate given clipid with a filename. Files are loaded from the resource path. Java 1.2+ supports at least: midi and wav files.
 	 */
-
+	
 	public void defineAudioClip(Object pkg_obj, String clipid, String filename) {
 		filename = getAbsolutePath(pkg_obj, filename);
 		audioclips.put(clipid, filename);
 		// XXX we should replace the old clip.
 		// replace requires all old audioclip instances to be deleted.
 	}
-
+	
 }
